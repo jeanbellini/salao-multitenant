@@ -1,0 +1,9 @@
+.env
+.env.*
+.git
+node_modules
+queue-worker
+migrations
+scripts
+PLANO_ARQUITETURA.md
+server.js
