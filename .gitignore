@@ -1,0 +1,16 @@
+node_modules/
+.vercel/
+.env
+.env*
+!.env.example
+queue-worker/.env
+queue-worker/.env.*
+!queue-worker/.env.example
+queue-worker/node_modules/
+queue-worker/logs/
+queue-worker/journal/
+database.json
+*.bak
+*.dump
+*.zip
+*.log

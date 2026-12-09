@@ -1,0 +1,16 @@
+{
+  "name": "salao-multitenant-queue-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Worker multi-instancia em Node.js (Round-Robin) que consome a fila do Supabase e envia mensagens pela Evolution API via HTTP",
+  "main": "index.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.117.3"
+  }
+}

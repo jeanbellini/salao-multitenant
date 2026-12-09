@@ -1,0 +1,26 @@
+{
+  "name": "salao-multitenant",
+  "version": "1.0.0",
+  "description": "Plataforma SaaS Multi-Tenant White-Label para salões de beleza, estética, cílios, sobrancelhas, unhas, bronzeamento e barbearias.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test:isolation": "node scripts/test-multitenant-isolation.js"
+  },
+  "keywords": [
+    "saas",
+    "multi-tenant",
+    "salon",
+    "booking",
+    "whatsapp",
+    "mercadopago"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.117.3",
+    "cors": "^2.8.6",
+    "express": "^5.3.0"
+  }
+}

@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Console Super-Admin — Plataforma Multi-Tenant</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-canvas: #09090b;
+      --bg-surface: #121215;
+      --bg-elevated: #18181c;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-hover: rgba(255, 255, 255, 0.16);
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --rose: #ef4444;
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 100dvh;
+      overflow-x: hidden;
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      cursor: pointer;
+      text-decoration: none;
+      transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 80ms ease-out;
+      user-select: none;
+    }
+    .btn:hover { background: #202026; border-color: var(--border-hover); }
+    .btn:active { transform: scale(0.97); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+    .btn-primary { background: var(--accent); border-color: transparent; color: #ffffff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: transparent; }
+    .btn-danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.25); background: rgba(239, 68, 68, 0.08); }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); }
+    .btn-success { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.25); background: rgba(16, 185, 129, 0.08); }
+    .btn-success:hover { background: rgba(16, 185, 129, 0.16); }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 6px; }
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    /* Login */
+    .login-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .bezel-shell {
+      width: 100%;
+      max-width: 420px;
+      padding: 8px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+    }
+    .bezel-core {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 28px;
+    }
+    .login-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
+    .login-sub { color: var(--text-secondary); font-size: 13px; margin-bottom: 22px; }
+
+    /* Form Controls */
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 13px;
+      transition: border-color 140ms ease-out;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .input-group { position: relative; display: flex; align-items: center; }
+    .input-group .input { padding-right: 40px; }
+    .input-eye {
+      position: absolute;
+      right: 8px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px;
+      display: flex;
+      align-items: center;
+    }
+    .input-eye:hover { color: var(--text-primary); }
+    .error-inline {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.25);
+      color: #fca5a5;
+      font-size: 12px;
+    }
+
+    /* Dashboard Shell */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(9, 9, 11, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .container { max-width: 1280px; margin: 0 auto; padding: 0 20px; }
+    .topbar-inner {
+      min-height: 64px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hover);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 12px; color: var(--text-muted); }
+    .topbar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .main-content { padding: 24px 0 64px; }
+
+    /* KPI Row */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 6px; }
+    .kpi-value { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+
+    /* Control Bar */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+    .search-box { flex: 1 1 240px; max-width: 380px; }
+    .filter-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .filter-pill {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 120ms ease-out;
+    }
+    .filter-pill:hover { color: var(--text-primary); background: var(--bg-elevated); }
+    .filter-pill.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+
+    /* Tenants Table / Cards */
+    .table-wrap {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 820px; }
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    td {
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.015); }
+
+    .status-dot-wrap { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot-emerald { background: var(--emerald); }
+    .dot-amber { background: var(--amber); }
+    .dot-rose { background: var(--rose); }
+    .dot-zinc { background: var(--text-muted); }
+
+    .actions-cell { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .empty-box { padding: 48px 20px; text-align: center; color: var(--text-secondary); }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hover);
+      border-radius: 16px;
+      padding: 24px;
+    }
+    .modal-card.sm { max-width: 440px; }
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+    .modal-title { font-size: 17px; font-weight: 700; }
+    .form-grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    /* Toast */
+    .toast-stack {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast-item {
+      padding: 11px 14px;
+      border-radius: 10px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-hover);
+      color: var(--text-primary);
+      font-size: 13px;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .toast-item.error { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .toast-item.success { border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+
+    @media (min-width: 640px) {
+      .form-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW -->
+  <section id="sa-login-view" class="login-wrap">
+    <div class="bezel-shell">
+      <div class="bezel-core">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </div>
+          <div>
+            <h1 class="login-title">Console Super-Admin</h1>
+          </div>
+        </div>
+        <p class="login-sub">Acesso restrito para provisionamento e gestão de salões na plataforma.</p>
+        <form id="sa-login-form">
+          <div class="field">
+            <label for="sa-secret-input">Chave Mestra (SUPERADMIN_SECRET)</label>
+            <div class="input-group">
+              <input type="password" id="sa-secret-input" class="input" placeholder="Digite a credencial..." autocomplete="current-password" required />
+              <button type="button" id="sa-toggle-secret" class="input-eye" aria-label="Mostrar ou ocultar chave">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="sa-login-submit" class="btn btn-primary" style="width:100%;padding:10px 14px;">Entrar no Console</button>
+          <div id="sa-login-error" class="error-inline hidden"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="sa-dashboard-view" class="hidden">
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
+          </div>
+          <div>
+            <div class="brand-title">Console Super-Admin</div>
+            <div class="brand-sub">Gestão Multi-Tenant White-Label</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="sa-refresh-btn" class="btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+            <span>Atualizar</span>
+          </button>
+          <button type="button" id="sa-new-tenant-btn" class="btn btn-primary">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Novo Salão</span>
+          </button>
+          <button type="button" id="sa-logout-btn" class="btn">Sair</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <!-- KPIs -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total de Salões</div>
+          <div class="kpi-value mono" id="kpi-total">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ativos / Trial</div>
+          <div class="kpi-value mono" id="kpi-active" style="color:var(--emerald);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Suspensos</div>
+          <div class="kpi-value mono" id="kpi-suspended" style="color:var(--rose);">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">MRR Estimado</div>
+          <div class="kpi-value mono" id="kpi-mrr">R$ 0,00</div>
+        </div>
+      </div>
+
+      <!-- Page Control Bar -->
+      <div class="control-bar">
+        <div class="search-box">
+          <input type="search" id="sa-search" class="input" placeholder="Buscar por nome, slug, domínio ou instância..." />
+        </div>
+        <div class="filter-pills" role="group" aria-label="Filtrar por status">
+          <button type="button" class="filter-pill active" data-status="all">Todos</button>
+          <button type="button" class="filter-pill" data-status="active">Ativos</button>
+          <button type="button" class="filter-pill" data-status="trial">Trial</button>
+          <button type="button" class="filter-pill" data-status="suspended">Suspensos</button>
+        </div>
+      </div>
+
+      <!-- Tenants Table -->
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Salão / Slug</th>
+              <th>Status</th>
+              <th>Vitrine</th>
+              <th>WhatsApp / Worker</th>
+              <th>Plano</th>
+              <th style="text-align:right;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="sa-tenants-tbody">
+            <tr><td colspan="6" class="empty-box">Carregando salões...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <!-- MODAL CRIAR / EDITAR SALAO -->
+  <div id="sa-tenant-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-modal-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 class="modal-title" id="sa-modal-title">Novo Salão</h2>
+        <button type="button" class="btn btn-sm" id="sa-modal-close" aria-label="Fechar">Fechar</button>
+      </div>
+      <form id="sa-tenant-form">
+        <input type="hidden" id="tf-id" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tf-name">Nome do Salão *</label>
+            <input type="text" id="tf-name" class="input" placeholder="Ex: Studio Maria Beleza" required />
+          </div>
+          <div class="field">
+            <label for="tf-slug">Slug na URL (/s/slug) *</label>
+            <input type="text" id="tf-slug" class="input mono" placeholder="studio-maria" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field" id="tf-pin-wrap">
+            <label for="tf-pin">PIN Admin Inicial (6-12 dígitos) *</label>
+            <input type="text" id="tf-pin" class="input mono" value="123456" pattern="\d{6,12}" />
+          </div>
+          <div class="field">
+            <label for="tf-status">Status</label>
+            <select id="tf-status" class="select">
+              <option value="active">Ativo</option>
+              <option value="trial">Trial</option>
+              <option value="suspended">Suspenso</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tf-domain">Domínio Próprio (opcional)</label>
+            <input type="text" id="tf-domain" class="input mono" placeholder="agendamento.studiomaria.com.br" />
+          </div>
+          <div class="field">
+            <label for="tf-landing">Pasta da Vitrine (landing_folder)</label>
+            <input type="text" id="tf-landing" class="input mono" value="_default" placeholder="_default ou studio-demo" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tf-instance">Instância WhatsApp (Evolution API)</label>
+            <input type="text" id="tf-instance" class="input mono" placeholder="Deixe igual ao slug" />
+          </div>
+          <div class="field">
+            <label for="tf-wa-enabled">Disparos WhatsApp</label>
+            <select id="tf-wa-enabled" class="select">
+              <option value="true">Habilitado</option>
+              <option value="false">Pausado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tf-price">Valor Mensal (R$)</label>
+            <input type="number" step="0.01" id="tf-price" class="input mono" value="100.00" />
+          </div>
+          <div class="field">
+            <label for="tf-due-day">Dia de Vencimento</label>
+            <input type="number" min="1" max="31" id="tf-due-day" class="input mono" value="10" />
+          </div>
+        </div>
+
+        <div id="tf-create-only-fields" class="form-grid-2">
+          <div class="field">
+            <label for="tf-phone">WhatsApp de Contato</label>
+            <input type="text" id="tf-phone" class="input" placeholder="(11) 99999-0000" />
+          </div>
+          <div class="field">
+            <label for="tf-instagram">Instagram</label>
+            <input type="text" id="tf-instagram" class="input" placeholder="@studiomaria" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="tf-seo-title">Título SEO / WhatsApp</label>
+            <input type="text" id="tf-seo-title" class="input" placeholder="Studio Maria | Agendamento Online" />
+          </div>
+          <div class="field">
+            <label for="tf-seo-desc">Descrição SEO</label>
+            <input type="text" id="tf-seo-desc" class="input" placeholder="Reserve seu horário online com praticidade." />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="tf-notes">Observações Internas</label>
+          <textarea id="tf-notes" class="textarea" rows="2" placeholder="Anotações de cobrança ou onboarding..."></textarea>
+        </div>
+
+        <div id="sa-tenant-error" class="error-inline hidden"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="sa-modal-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="sa-modal-save">Salvar Salão</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL RESETAR PIN -->
+  <div id="sa-pin-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sa-pin-title">
+    <div class="modal-card sm">
+      <div class="modal-head">
+        <h2 class="modal-title" id="sa-pin-title">Resetar PIN Admin</h2>
+        <button type="button" class="btn btn-sm" id="sa-pin-close">Fechar</button>
+      </div>
+      <form id="sa-pin-form">
+        <input type="hidden" id="rp-tenant-id" />
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:14px;">
+          Salão: <strong id="rp-tenant-name" style="color:var(--text-primary);"></strong><br />
+          Todas as sessões administrativas ativas deste salão serão revogadas imediatamente.
+        </p>
+        <div class="field">
+          <label for="rp-new-pin">Novo PIN (6 a 12 dígitos numéricos)</label>
+          <input type="text" id="rp-new-pin" class="input mono" pattern="\d{6,12}" placeholder="Ex: 748291" required />
+        </div>
+        <div id="sa-pin-error" class="error-inline hidden"></div>
+        <div class="modal-foot">
+          <button type="button" class="btn" id="sa-pin-cancel">Cancelar</button>
+          <button type="submit" class="btn btn-primary" id="sa-pin-save">Confirmar Novo PIN</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL PROVISIONADO -->
+  <div id="sa-created-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card sm">
+      <div class="modal-head">
+        <h2 class="modal-title" style="color:var(--emerald);">Salão Provisionado</h2>
+        <button type="button" class="btn btn-sm" id="sa-created-close">Fechar</button>
+      </div>
+      <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">
+        O salão já está ativo e pronto para uso imediato com a vitrine configurada.
+      </p>
+      <div class="field">
+        <label>Link da Cliente (Vitrine + Agendamento)</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="created-public-url" class="input mono" readonly />
+          <button type="button" class="btn btn-sm" data-copy-target="created-public-url">Copiar</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Link do Painel Admin da Profissional</label>
+        <div style="display:flex;gap:8px;">
+          <input type="text" id="created-admin-url" class="input mono" readonly />
+          <button type="button" class="btn btn-sm" data-copy-target="created-admin-url">Copiar</button>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <a id="created-open-link" href="#" target="_blank" rel="noopener" class="btn btn-primary">Abrir Vitrine</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="sa-toast-container" class="toast-stack"></div>
+  <script src="/js/superadmin.js"></script>
+</body>
+</html>

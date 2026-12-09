@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <link rel="icon" type="image/svg+xml" href="{{TENANT_ASSETS}}/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+</head>
+<body>
+  <div id="app">
+    <!-- FLOATING EDITORIAL PILL HEADER -->
+    <div class="demo-header-wrap" id="main-client-header">
+      <header class="demo-header-pill">
+        <a href="#/home" class="demo-brand">
+          <img src="{{TENANT_ASSETS}}/logo.svg" alt="" />
+          <span class="demo-brand-name brand-dynamic-name">{{STUDIO_NAME}}</span>
+        </a>
+
+        <nav aria-label="Navegação principal">
+          <ul class="demo-nav">
+            <li><a href="#/home">Início</a></li>
+            <li><a href="#especialidades">Menu de Serviços</a></li>
+            <li><a href="#equipe">Especialistas</a></li>
+            <li><a href="#contato">Atelier</a></li>
+          </ul>
+        </nav>
+
+        <div style="display:flex;align-items:center;gap:10px;">
+          <a href="#/agendar" class="demo-btn-cta">
+            <span>Reservar</span>
+            <span class="vitrine-cta-circle" aria-hidden="true">→</span>
+          </a>
+          <button type="button" class="mobile-menu-toggle" id="mobile-menu-open" aria-label="Abrir Menu" style="color:#1C1714;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+        </div>
+      </header>
+    </div>
+
+    <!-- MOBILE DRAWER -->
+    <div class="mobile-drawer-overlay" id="mobile-drawer-overlay"></div>
+    <div class="mobile-nav-drawer" id="mobile-nav-drawer">
+      <div class="mobile-drawer-header">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <img src="{{TENANT_ASSETS}}/logo.svg" alt="" style="width:34px;height:34px;border-radius:50%;border:1px solid var(--color-gold);" />
+          <span style="font-family:var(--font-serif);color:var(--text-on-dark);font-size:1.1rem;font-weight:600;" id="drawer-brand-title">{{STUDIO_NAME}}</span>
+        </div>
+        <button type="button" class="mobile-drawer-close" id="mobile-menu-close" aria-label="Fechar Menu">&times;</button>
+      </div>
+
+      <div id="drawer-client-menu">
+        <ul class="mobile-drawer-links">
+          <li><a href="#/home" class="mobile-drawer-link">Início</a></li>
+          <li><a href="#especialidades" class="mobile-drawer-link">Menu de Serviços</a></li>
+          <li><a href="#equipe" class="mobile-drawer-link">Especialistas</a></li>
+          <li><a href="#contato" class="mobile-drawer-link">Atelier</a></li>
+        </ul>
+        <div style="margin-top:20px;width:100%;">
+          <a href="#/agendar" id="drawer-agendar-btn" class="btn-luxury-gold mobile-drawer-btn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;text-decoration:none;padding:13px 20px;">
+            <span style="font-weight:600;">Agendar Horário Online</span>
+          </a>
+        </div>
+        <div class="mobile-drawer-admin">
+          <a href="#/admin" class="mobile-drawer-link" style="display:flex;align-items:center;gap:8px;color:rgba(255,254,251,0.7);font-size:0.84rem;">
+            <span>Acesso da Profissional</span>
+          </a>
+        </div>
+      </div>
+
+      <div id="drawer-admin-menu" style="display:none;">
+        <div style="padding:4px 0 14px;border-bottom:1px solid rgba(255,255,255,0.1);margin-bottom:14px;">
+          <span style="font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;color:var(--color-gold);font-weight:700;">Painel do Atelier</span>
+        </div>
+        <ul class="mobile-drawer-links admin-drawer-links" style="margin-bottom:14px;">
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="home"><span>Painel Inicial</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="agenda"><span>Agenda Completa</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="appointments"><span>Clientes &amp; Agendamentos</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="finance"><span>Financeiro &amp; PIX</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="services"><span>Procedimentos &amp; Pacotes</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="hours"><span>Horários &amp; Bloqueios</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="staff"><span>Equipe</span></a></li>
+          <li><a href="javascript:void(0)" class="mobile-drawer-link admin-nav-action" data-tab="settings"><span>Configurações &amp; PIN</span></a></li>
+        </ul>
+        <div style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.1);display:flex;flex-direction:column;gap:8px;">
+          <a href="#/home" class="btn btn-outline btn-block mobile-drawer-link" style="color:var(--color-gold);border-color:rgba(200,155,123,0.4);text-decoration:none;font-size:0.82rem;text-align:center;">Ver Vitrine Pública</a>
+          <button type="button" class="btn btn-outline btn-block" id="drawer-admin-logout" style="color:#F87171;border-color:rgba(248,113,113,0.3);font-size:0.82rem;">Bloquear Painel (Sair)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- LANDING PAGE -->
+    <main id="view-welcome">
+      <section class="demo-hero" aria-labelledby="home-title">
+        <div class="demo-container">
+          <div class="demo-hero-grid">
+            <div data-reveal>
+              <div class="demo-eyebrow">
+                <span class="brand-dynamic-hours">Atendimento com Hora Marcada</span>
+              </div>
+              <h1 id="home-title" class="demo-hero-title">
+                Beleza autoral, técnica precisa e tempo só seu.
+              </h1>
+              <p class="demo-hero-sub brand-dynamic-tagline">{{SEO_DESCRIPTION}}</p>
+              <div class="demo-hero-actions">
+                <a href="#/agendar" id="hero-main-cta" class="demo-btn-cta" style="padding:12px 14px 12px 24px;font-size:0.95rem;">
+                  <span>Agendar Minha Experiência</span>
+                  <span class="vitrine-cta-circle" aria-hidden="true">→</span>
+                </a>
+                <a href="#especialidades" class="demo-btn-ghost">Ver Menu Completo</a>
+              </div>
+            </div>
+
+            <div class="demo-bezel-shell" data-reveal>
+              <div class="demo-bezel-core">
+                <img src="{{TENANT_ASSETS}}/hero-editorial.svg" alt="Editorial do Studio" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo-section demo-section-cream" id="especialidades">
+        <div class="demo-container">
+          <div class="demo-section-head" data-reveal>
+            <h2 class="demo-section-title">Menu de Procedimentos</h2>
+            <p class="demo-section-sub">Protocolos sob medida atualizados em tempo real diretamente pela agenda do atelier.</p>
+          </div>
+          <div class="vitrine-cat-tabs" id="vitrine-category-tabs"></div>
+          <div class="vitrine-services-grid" id="vitrine-services-grid">
+            <div class="vitrine-empty-state"><p>Carregando menu de procedimentos...</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo-section" id="diferenciais">
+        <div class="demo-container">
+          <div class="demo-section-head" data-reveal>
+            <h2 class="demo-section-title">Ritual do Atelier</h2>
+          </div>
+          <div class="demo-bento">
+            <article class="demo-bento-card dark" data-reveal>
+              <h3>Agenda sem atrito</h3>
+              <p>Escolha seu procedimento, profissional favorita e horário exato em menos de 1 minuto — com confirmação e lembretes automáticos via WhatsApp.</p>
+            </article>
+            <article class="demo-bento-card" data-reveal>
+              <h3>Biossegurança &amp; Curadoria</h3>
+              <p>Materiais esterilizados, produtos de alta performance e tempo reservado sem pressa para cada cliente.</p>
+            </article>
+            <article class="demo-bento-card" data-reveal>
+              <h3>Sinal PIX Transparente</h3>
+              <p>QR Code instantâneo com baixa automática ou pagamento direto no espaço, conforme a regra do procedimento.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="demo-section demo-section-cream" id="equipe">
+        <div class="demo-container">
+          <div class="demo-section-head" data-reveal>
+            <h2 class="demo-section-title">Nossas Especialistas</h2>
+            <p class="demo-section-sub">Profissionais dedicadas a entregar naturalidade, conforto e acabamento impecável.</p>
+          </div>
+          <div class="demo-staff-grid" id="vitrine-staff-grid"></div>
+        </div>
+      </section>
+
+      <section class="demo-section" id="contato">
+        <div class="demo-container">
+          <div class="demo-section-head" data-reveal>
+            <h2 class="demo-section-title">Visite o Atelier</h2>
+          </div>
+          <div class="demo-contact-grid">
+            <a href="#" target="_blank" rel="noopener" class="demo-contact-card brand-dynamic-maps-link">
+              <small>Endereço</small>
+              <span class="brand-dynamic-address">Atendimento com hora marcada</span>
+            </a>
+            <a href="#" target="_blank" rel="noopener" class="demo-contact-card brand-dynamic-wa-link">
+              <small>WhatsApp</small>
+              <span class="brand-dynamic-phone">Conversar agora</span>
+            </a>
+            <a href="#" target="_blank" rel="noopener" class="demo-contact-card brand-dynamic-instagram-link">
+              <small>Instagram</small>
+              <span class="brand-dynamic-instagram-handle">Acompanhe os bastidores</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <footer class="demo-footer">
+        <div class="demo-container demo-footer-inner">
+          <span>© <span class="footer-year">2026</span> <span class="brand-dynamic-name">{{STUDIO_NAME}}</span></span>
+          <a href="#/admin" style="color:var(--text-muted);text-decoration:none;font-weight:500;">Painel da Profissional</a>
+        </div>
+      </footer>
+
+      <div class="mobile-sticky-booking-bar" id="mobile-sticky-bar">
+        <a href="#/agendar" class="demo-btn-cta" style="width:100%;justify-content:center;padding:13px 20px;">
+          <span>Reservar Horário</span>
+          <span class="vitrine-cta-circle" aria-hidden="true">→</span>
+        </a>
+      </div>
+    </main>
+
+    {{APP_SHELL}}
+  </div>
+</body>
+</html>

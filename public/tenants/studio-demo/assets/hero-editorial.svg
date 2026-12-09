@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1040" fill="none">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="900" y2="1040" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F2EAE0"/>
+      <stop offset="100%" stop-color="#E4D6C5"/>
+    </linearGradient>
+    <linearGradient id="dome" x1="210" y1="120" x2="690" y2="920" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#28201B"/>
+      <stop offset="100%" stop-color="#1C1714"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(560 320) rotate(90) scale(280)">
+      <stop offset="0%" stop-color="#C89B7B" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#C89B7B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="900" height="1040" fill="url(#canvas)"/>
+  <circle cx="560" cy="320" r="280" fill="url(#glow)"/>
+  <path d="M180 940V420C180 270.883 300.883 150 450 150C599.117 150 720 270.883 720 420V940H180Z" fill="url(#dome)"/>
+  <path d="M210 910V424C210 291.452 317.452 184 450 184C582.548 184 690 291.452 690 424V910" stroke="#C89B7B" stroke-opacity="0.48" stroke-width="1.5"/>
+  <circle cx="450" cy="430" r="128" stroke="#C89B7B" stroke-opacity="0.35" stroke-width="1.2"/>
+  <path d="M450 280C476 348 518 390 586 416C518 442 476 484 450 552C424 484 382 442 314 416C382 390 424 348 450 280Z" stroke="#C89B7B" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="450" cy="416" r="10" fill="#FAF6F0"/>
+  <rect x="275" y="720" width="350" height="96" rx="48" fill="#FAF6F0" fill-opacity="0.06" stroke="#C89B7B" stroke-opacity="0.3"/>
+  <text x="450" y="762" text-anchor="middle" fill="#FAF6F0" font-family="Georgia, serif" font-size="22" letter-spacing="4">ATELIER DE BELEZA</text>
+  <text x="450" y="792" text-anchor="middle" fill="#C89B7B" font-family="sans-serif" font-size="13" letter-spacing="3">HORA MARCADA</text>
+</svg>
