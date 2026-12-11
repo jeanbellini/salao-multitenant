@@ -1142,13 +1142,28 @@
                 </div>
                 <div class="form-group" style="grid-column: 1 / -1;">
                   <label class="form-label" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <span>Access Token do Mercado Pago (para PIX Automático &amp; QR Code Oficial)</span>
+                    <span>Conexão Mercado Pago (PIX Automático &amp; QR Code Oficial)</span>
                     <span id="fin-mp-token-status-badge" class="badge badge-status-completed" style="font-size:0.7rem;padding:2px 8px;">Verificando...</span>
                   </label>
-                  <input type="password" id="fin-set-mp-token" class="form-input" autocomplete="new-password" placeholder="Configurado no servidor • Preencha apenas para substituir">
-                  <small style="font-size:0.75rem;color:var(--text-muted);display:block;margin-top:4px;">
-                    Por segurança, o token fica protegido exclusivamente no servidor. Preencha este campo apenas se desejar substituir o token atual.
-                  </small>
+                  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:#F0F9FF;border:1px solid #BAE6FD;margin-bottom:8px;">
+                    <div style="flex:1;min-width:220px;">
+                      <strong id="fin-mp-oauth-title" style="display:block;font-size:0.86rem;color:#0C4A6E;">Conecte em 1 clique com sua conta Mercado Pago</strong>
+                      <small id="fin-mp-oauth-desc" style="display:block;font-size:0.74rem;color:#0369A1;margin-top:2px;">
+                        O pagamento cai 100% direto na sua conta, sem precisar copiar chaves de desenvolvedor.
+                      </small>
+                    </div>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                      <button type="button" class="btn js-mp-oauth-connect" style="background:#009EE3;color:#fff;border:none;font-weight:600;padding:8px 14px;border-radius:8px;cursor:pointer;">Conectar com Mercado Pago</button>
+                      <button type="button" class="btn btn-secondary js-mp-oauth-disconnect" style="display:none;padding:8px 12px;border-radius:8px;">Desconectar</button>
+                    </div>
+                  </div>
+                  <details style="margin-top:4px;">
+                    <summary style="font-size:0.75rem;color:var(--text-muted);cursor:pointer;user-select:none;">Modo avançado: inserir Access Token manualmente</summary>
+                    <input type="password" id="fin-set-mp-token" class="form-input" style="margin-top:8px;" autocomplete="new-password" placeholder="APP_USR-xxxxxxxxxxxxxxxx-xxxxxx-xxxxxxxxxxxxxxxx-xxxxxxxxx">
+                    <small style="font-size:0.74rem;color:var(--text-muted);display:block;margin-top:4px;">
+                      Opcional. O token fica protegido exclusivamente no servidor. Preencha apenas se preferir usar token manual.
+                    </small>
+                  </details>
                 </div>
               </div>
 
@@ -1255,13 +1270,28 @@
               </div>
               <div class="form-group">
                 <label class="form-label" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <span>Access Token de Produção (Mercado Pago)</span>
+                  <span>Conta Mercado Pago Conectada</span>
                   <span id="mp-token-status-badge" class="badge badge-status-completed" style="font-size:0.68rem;padding:2px 8px;">Verificando...</span>
                 </label>
-                <input type="password" id="set-mp-token" class="form-input" autocomplete="new-password" placeholder="Configurado no servidor • Preencha apenas para substituir">
-                <small style="font-size:0.75rem;color:var(--text-muted);display:block;margin-top:4px;">
-                  O token fica armazenado apenas no servidor e nunca é exposto no navegador. Preencha apenas se quiser atualizar a credencial.
-                </small>
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px;border-radius:12px;background:#F0F9FF;border:1px solid #BAE6FD;margin-bottom:10px;">
+                  <div style="flex:1;min-width:220px;">
+                    <strong id="set-mp-oauth-title" style="display:block;font-size:0.9rem;color:#0C4A6E;">Autorização direta em 1 clique</strong>
+                    <small id="set-mp-oauth-desc" style="display:block;font-size:0.76rem;color:#0369A1;margin-top:2px;line-height:1.4;">
+                      Autorize pelo app ou site do Mercado Pago. Os pagamentos PIX caem 100% direto na sua conta e a renovação é automática.
+                    </small>
+                  </div>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button type="button" class="btn js-mp-oauth-connect" style="background:#009EE3;color:#fff;border:none;font-weight:600;padding:10px 16px;border-radius:10px;cursor:pointer;">Conectar com Mercado Pago</button>
+                    <button type="button" class="btn btn-secondary js-mp-oauth-disconnect" style="display:none;padding:10px 14px;border-radius:10px;">Desconectar</button>
+                  </div>
+                </div>
+                <details>
+                  <summary style="font-size:0.76rem;color:var(--text-muted);cursor:pointer;user-select:none;">Modo avançado: inserir Access Token manualmente</summary>
+                  <input type="password" id="set-mp-token" class="form-input" style="margin-top:8px;" autocomplete="new-password" placeholder="Configurado no servidor • Preencha apenas para substituir">
+                  <small style="font-size:0.74rem;color:var(--text-muted);display:block;margin-top:4px;">
+                    O token fica armazenado apenas no servidor e nunca é exposto no navegador. Preencha apenas se preferir usar token manual.
+                  </small>
+                </details>
               </div>
             </div>
 

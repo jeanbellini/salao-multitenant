@@ -503,6 +503,140 @@
       try {  } catch (_) {}
       this.bindEvents();
       this.listenStoreChanges();
+      this.handleMercadoPagoOAuthReturn();
+    }
+
+    handleMercadoPagoOAuthReturn() {
+      try {
+        const params = new URLSearchParams(window.location.search || '');
+        const status = params.get('mp_oauth');
+        if (!status) return;
+        params.delete('mp_oauth');
+        const nextQuery = params.toString();
+        const cleanUrl = `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}${window.location.hash || ''}`;
+        window.history.replaceState({}, document.title, cleanUrl);
+        setTimeout(() => {
+          if (status === 'connected') {
+            window.AppRouter?.showToast?.('Mercado Pago conectado com sucesso!');
+            window.AppStore?.refresh?.().catch?.(() => {});
+          } else if (status === 'cancelled') {
+            window.AppRouter?.showToast?.('Autorização do Mercado Pago cancelada.');
+          } else {
+            window.AppRouter?.showToast?.('Não foi possível concluir a conexão com o Mercado Pago.');
+          }
+        }, 350);
+      } catch (_) {}
+    }
+
+    async startMercadoPagoOAuth(btnEl) {
+      const token = window.AppStore?.getAdminToken?.() || '';
+      if (!token) {
+        window.AppRouter?.showToast?.('Faça login no painel para conectar o Mercado Pago.');
+        return;
+      }
+      const prevText = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Abrindo Mercado Pago...';
+      }
+      try {
+        const apiBase = (window.__TENANT__ && window.__TENANT__.apiBase) || '/api';
+        const res = await fetch(`${apiBase}/mercadopago/oauth/start`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.authUrl) {
+          throw new Error(data?.error || 'OAuth do Mercado Pago indisponível no momento.');
+        }
+        window.location.href = data.authUrl;
+      } catch (err) {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = prevText || 'Conectar com Mercado Pago';
+        }
+        window.AppRouter?.showToast?.(err.message || 'Erro ao iniciar conexão com Mercado Pago.');
+      }
+    }
+
+    async disconnectMercadoPagoOAuth(btnEl) {
+      const token = window.AppStore?.getAdminToken?.() || '';
+      if (!token) return;
+      const confirmed = window.confirm('Deseja desconectar a conta do Mercado Pago deste salão? O PIX automático será pausado até reconectar.');
+      if (!confirmed) return;
+
+      const prevText = btnEl ? btnEl.textContent : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.textContent = 'Desconectando...';
+      }
+      try {
+        const apiBase = (window.__TENANT__ && window.__TENANT__.apiBase) || '/api';
+        const res = await fetch(`${apiBase}/mercadopago/oauth/disconnect`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) {
+          throw new Error(data?.error || 'Não foi possível desconectar.');
+        }
+        await window.AppStore?.refresh?.();
+        this.renderSettingsForms();
+        this.renderFinance?.();
+        window.AppRouter?.showToast?.('Conta do Mercado Pago desconectada.');
+      } catch (err) {
+        window.AppRouter?.showToast?.(err.message || 'Erro ao desconectar Mercado Pago.');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.textContent = prevText || 'Desconectar';
+        }
+      }
+    }
+
+    updateMercadoPagoOAuthUI(settings) {
+      const isOAuth = Boolean(settings?.mpOAuthConnected);
+      const hasAny = Boolean(settings?.hasMercadoPagoToken);
+      const labelName = settings?.mpOAuthNickname || settings?.mpOAuthEmail || (settings?.mpOAuthUserId ? `Conta #${settings.mpOAuthUserId}` : 'Conta vinculada');
+
+      document.querySelectorAll('.js-mp-oauth-connect').forEach((btn) => {
+        btn.textContent = isOAuth ? 'Reconectar Mercado Pago' : 'Conectar com Mercado Pago';
+      });
+      document.querySelectorAll('.js-mp-oauth-disconnect').forEach((btn) => {
+        btn.style.display = hasAny ? '' : 'none';
+      });
+
+      const badgeText = isOAuth
+        ? `✓ Conectado (${labelName})`
+        : hasAny
+          ? `✓ Token manual (${settings.mercadopagoTokenMasked || 'APP_USR-••••'})`
+          : 'Não conectado';
+      const badgeClass = hasAny ? 'badge badge-status-completed' : 'badge badge-status-pending';
+
+      ['fin-mp-token-status-badge', 'mp-token-status-badge'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.textContent = badgeText;
+          el.className = badgeClass;
+        }
+      });
+
+      const titleText = isOAuth
+        ? `Mercado Pago conectado: ${labelName}`
+        : hasAny
+          ? 'Token manual ativo no servidor'
+          : 'Conecte em 1 clique com sua conta Mercado Pago';
+      const descText = isOAuth
+        ? 'PIX automático ativo e caindo direto na sua conta Mercado Pago (renovação automática habilitada).'
+        : 'Autorize pelo app ou site do Mercado Pago. Os pagamentos PIX caem 100% direto na sua conta, sem copiar tokens.';
+
+      ['fin-mp-oauth-title', 'set-mp-oauth-title'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = titleText;
+      });
+      ['fin-mp-oauth-desc', 'set-mp-oauth-desc'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = descText;
+      });
     }
 
     listenStoreChanges() {
@@ -978,6 +1112,14 @@
       document.getElementById('pix-settings-form')?.addEventListener('submit', (e) => {
         e.preventDefault();
         this.handleSaveSettings();
+      });
+
+      // Mercado Pago OAuth 1-click connect / disconnect
+      document.querySelectorAll('.js-mp-oauth-connect').forEach((btn) => {
+        btn.addEventListener('click', () => this.startMercadoPagoOAuth(btn));
+      });
+      document.querySelectorAll('.js-mp-oauth-disconnect').forEach((btn) => {
+        btn.addEventListener('click', () => this.disconnectMercadoPagoOAuth(btn));
       });
 
       // Save Working Hours Form
@@ -2531,11 +2673,7 @@
           ? `Configurado no servidor (${settings.mercadopagoTokenMasked || 'APP_USR-••••'}) • Preencha apenas para substituir`
           : 'APP_USR-xxxxxxxxxxxxxxxx-xxxxxx-xxxxxxxxxxxxxxxx-xxxxxxxxx';
       }
-      const finMpBadge = document.getElementById('fin-mp-token-status-badge');
-      if (finMpBadge) {
-        finMpBadge.textContent = settings.hasMercadoPagoToken ? '✓ Configurado no servidor' : 'Não configurado';
-        finMpBadge.className = settings.hasMercadoPagoToken ? 'badge badge-status-completed' : 'badge badge-status-pending';
-      }
+      this.updateMercadoPagoOAuthUI(settings);
     }
 
     renderFinanceCharts(data) {
@@ -5664,13 +5802,7 @@ setupPhoneMask(inputId) {
           ? `Configurado no servidor (${settings.mercadopagoTokenMasked || 'APP_USR-••••'}) • Preencha apenas para substituir`
           : 'APP_USR-xxxxxxxxxxxxxxxx-xxxxxx-xxxxxxxxxxxxxxxx-xxxxxxxxx';
       }
-      const mpStatusBadge = document.getElementById('mp-token-status-badge');
-      if (mpStatusBadge) {
-        mpStatusBadge.textContent = settings.hasMercadoPagoToken
-          ? `✓ Configurado no servidor (${settings.mercadopagoTokenMasked || 'APP_USR-••••'})`
-          : 'Não configurado';
-        mpStatusBadge.className = settings.hasMercadoPagoToken ? 'badge badge-status-completed' : 'badge badge-status-pending';
-      }
+      this.updateMercadoPagoOAuthUI(settings);
 
       setVal('set-max-advance-days', settings.maxBookingAdvanceDays || 30);
       const reqApprovalEl = document.getElementById('set-require-manual-approval');

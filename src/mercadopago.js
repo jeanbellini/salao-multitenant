@@ -3,10 +3,181 @@ const {
   getTenantById,
   getTenantBySlug,
   getTenantSettingsInternal,
+  saveTenantSettingsInternal,
   getTenantAppointments,
   atomicMarkAppointmentPaid
 } = require('./data-access');
 const { stripQrBase64FromPaymentData, getPublicBaseUrl, getTenantPublicUrl } = require('./utils');
+
+const OAUTH_STATE_TTL_MS = 15 * 60 * 1000;
+const TOKEN_REFRESH_BUFFER_MS = 7 * 24 * 60 * 60 * 1000;
+
+function getMercadoPagoOAuthAppConfig() {
+  const clientId = String(process.env.MP_CLIENT_ID || '').trim();
+  const clientSecret = String(process.env.MP_CLIENT_SECRET || '').trim();
+  return {
+    configured: Boolean(clientId && clientSecret),
+    clientId,
+    clientSecret
+  };
+}
+
+function getOAuthStateSecret() {
+  return String(process.env.ADMIN_SESSION_SECRET || process.env.CRON_SECRET || 'dev-mp-oauth-secret').trim();
+}
+
+function createOAuthStateToken({ tenantId, slug, returnUrl }) {
+  const payloadObj = {
+    tenantId,
+    slug,
+    returnUrl,
+    nonce: crypto.randomBytes(12).toString('hex'),
+    exp: Date.now() + OAUTH_STATE_TTL_MS
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', getOAuthStateSecret()).update(payloadB64).digest('hex');
+  return `${payloadB64}.${sig}`;
+}
+
+function verifyOAuthStateToken(stateToken) {
+  const raw = String(stateToken || '').trim();
+  const dotIdx = raw.lastIndexOf('.');
+  if (dotIdx <= 0) return { valid: false, reason: 'malformed_state' };
+  const payloadB64 = raw.slice(0, dotIdx);
+  const sigHex = raw.slice(dotIdx + 1);
+  if (!/^[a-f0-9]{64}$/i.test(sigHex)) return { valid: false, reason: 'malformed_sig' };
+
+  const expectedHex = crypto.createHmac('sha256', getOAuthStateSecret()).update(payloadB64).digest('hex');
+  try {
+    const provided = Buffer.from(sigHex, 'hex');
+    const expected = Buffer.from(expectedHex, 'hex');
+    if (provided.length !== expected.length || !crypto.timingSafeEqual(provided, expected)) {
+      return { valid: false, reason: 'sig_mismatch' };
+    }
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+    if (!parsed?.tenantId || !parsed?.slug || !parsed?.exp || Date.now() > Number(parsed.exp)) {
+      return { valid: false, reason: 'expired_state' };
+    }
+    return { valid: true, ...parsed };
+  } catch (_) {
+    return { valid: false, reason: 'parse_error' };
+  }
+}
+
+function getMercadoPagoRedirectUri(req) {
+  const baseUrl = getPublicBaseUrl(req);
+  return `${baseUrl}/api/oauth/mercadopago/callback`;
+}
+
+function buildMercadoPagoOAuthAuthorizeUrl({ tenant, req, returnUrl }) {
+  const appCfg = getMercadoPagoOAuthAppConfig();
+  if (!appCfg.configured) {
+    return { ok: false, error: 'MP_CLIENT_ID e MP_CLIENT_SECRET não configurados no servidor.' };
+  }
+  const redirectUri = getMercadoPagoRedirectUri(req);
+  const state = createOAuthStateToken({
+    tenantId: tenant.id,
+    slug: tenant.slug,
+    returnUrl
+  });
+  const params = new URLSearchParams({
+    client_id: appCfg.clientId,
+    response_type: 'code',
+    platform_id: 'mp',
+    state,
+    redirect_uri: redirectUri
+  });
+  return {
+    ok: true,
+    authUrl: `https://auth.mercadopago.com.br/authorization?${params.toString()}`,
+    redirectUri
+  };
+}
+
+async function exchangeMercadoPagoOAuthCode({ code, redirectUri }) {
+  const appCfg = getMercadoPagoOAuthAppConfig();
+  if (!appCfg.configured) {
+    throw new Error('MP_CLIENT_ID e MP_CLIENT_SECRET não configurados.');
+  }
+  const resp = await fetch('https://api.mercadopago.com/oauth/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json'
+    },
+    body: JSON.stringify({
+      grant_type: 'authorization_code',
+      client_id: appCfg.clientId,
+      client_secret: appCfg.clientSecret,
+      code,
+      redirect_uri: redirectUri
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data?.access_token) {
+    throw new Error(data?.message || data?.error_description || data?.error || `Falha OAuth Mercado Pago (HTTP ${resp.status})`);
+  }
+  return data;
+}
+
+async function refreshMercadoPagoOAuthToken(tenantId, settings) {
+  const appCfg = getMercadoPagoOAuthAppConfig();
+  const refreshToken = String(settings?.mercadopagoOAuth?.refreshToken || '').trim();
+  if (!appCfg.configured || !refreshToken) return String(settings?.mercadopagoToken || '').trim();
+
+  try {
+    const resp = await fetch('https://api.mercadopago.com/oauth/token', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({
+        grant_type: 'refresh_token',
+        client_id: appCfg.clientId,
+        client_secret: appCfg.clientSecret,
+        refresh_token: refreshToken
+      })
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.access_token) {
+      console.warn(`[Mercado Pago OAuth] Refresh falhou para ${tenantId} (HTTP ${resp.status}):`, data?.message || data?.error || '');
+      return String(settings?.mercadopagoToken || '').trim();
+    }
+
+    const expiresInSec = Number(data.expires_in || 15552000);
+    const expiresAt = new Date(Date.now() + expiresInSec * 1000).toISOString();
+    const currentInternal = (await getTenantSettingsInternal(tenantId, { bypassCache: true })) || settings;
+    await saveTenantSettingsInternal(tenantId, {
+      ...currentInternal,
+      mercadopagoToken: data.access_token,
+      mercadopagoOAuth: {
+        ...(currentInternal.mercadopagoOAuth || {}),
+        connected: true,
+        userId: data.user_id || currentInternal.mercadopagoOAuth?.userId || '',
+        publicKey: data.public_key || currentInternal.mercadopagoOAuth?.publicKey || '',
+        refreshToken: data.refresh_token || refreshToken,
+        expiresAt,
+        lastRefreshedAt: new Date().toISOString()
+      }
+    });
+    return data.access_token;
+  } catch (err) {
+    console.warn(`[Mercado Pago OAuth] Erro ao renovar token (${tenantId}):`, err.message);
+    return String(settings?.mercadopagoToken || '').trim();
+  }
+}
+
+async function ensureFreshMercadoPagoToken(tenantId, settings) {
+  const currentToken = String(settings?.mercadopagoToken || '').trim();
+  const oauth = settings?.mercadopagoOAuth;
+  if (!oauth?.connected || !oauth?.refreshToken) return currentToken;
+  const expiresAtMs = oauth.expiresAt ? Date.parse(oauth.expiresAt) : 0;
+  if (!expiresAtMs || expiresAtMs - Date.now() <= TOKEN_REFRESH_BUFFER_MS) {
+    return refreshMercadoPagoOAuthToken(tenantId, settings);
+  }
+  return currentToken;
+}
 
 function verifyMercadoPagoWebhookSignature(req, secret) {
   const cleanSecret = String(secret || '').trim();
@@ -91,7 +262,7 @@ async function createPixPaymentForTenant({
     pixCity: settings?.pixCity || 'SAO PAULO'
   });
 
-  const mpToken = String(settings?.mercadopagoToken || '').trim();
+  const mpToken = await ensureFreshMercadoPagoToken(tenant.id, settings);
   if (!mpToken || !mpToken.startsWith('APP_USR')) {
     return fallback;
   }
@@ -206,9 +377,10 @@ async function handleMercadoPagoWebhook(req, res, whatsappModule) {
     const settings = await getTenantSettingsInternal(tenant.id, { bypassCache: true });
     if (!settings) return res.status(200).send('OK');
 
-    const mpWebhookSecret = String(settings.mercadopagoWebhookSecret || '').trim();
+    const tenantWebhookSecret = String(settings.mercadopagoWebhookSecret || '').trim();
+    const mpWebhookSecret = tenantWebhookSecret || String(process.env.MP_WEBHOOK_SECRET || '').trim();
     const enforceSig = process.env.MERCADOPAGO_WEBHOOK_ENFORCE_SIGNATURE === 'true';
-    if (mpWebhookSecret || enforceSig) {
+    if (tenantWebhookSecret || enforceSig) {
       const sigCheck = verifyMercadoPagoWebhookSignature(req, mpWebhookSecret);
       if (!sigCheck.valid) {
         console.warn(`[Mercado Pago Webhook] Assinatura rejeitada para ${tenant.slug} (${sigCheck.reason}).`);
@@ -217,7 +389,7 @@ async function handleMercadoPagoWebhook(req, res, whatsappModule) {
     }
 
     const paymentId = (req.body && req.body.data && req.body.data.id) || req.query['data.id'] || req.query.id;
-    const mpToken = String(settings.mercadopagoToken || '').trim();
+    const mpToken = await ensureFreshMercadoPagoToken(tenant.id, settings);
 
     if (!paymentId || !mpToken) {
       return res.status(200).send('OK');
@@ -295,5 +467,11 @@ module.exports = {
   buildManualPixFallback,
   createPixPaymentForTenant,
   testMercadoPagoToken,
-  handleMercadoPagoWebhook
+  handleMercadoPagoWebhook,
+  getMercadoPagoOAuthAppConfig,
+  verifyOAuthStateToken,
+  getMercadoPagoRedirectUri,
+  buildMercadoPagoOAuthAuthorizeUrl,
+  exchangeMercadoPagoOAuthCode,
+  ensureFreshMercadoPagoToken
 };

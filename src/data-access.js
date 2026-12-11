@@ -79,6 +79,7 @@ function mapSettingsRow(row) {
     pixAmount: Number(row.pix_amount ?? 30),
     mercadopagoToken: row.mercadopago_token || '',
     mercadopagoWebhookSecret: row.mercadopago_webhook_secret || '',
+    mercadopagoOAuth: (br.mercadopagoOAuth && typeof br.mercadopagoOAuth === 'object') ? br.mercadopagoOAuth : null,
     pixKey: row.pix_key || '',
     pixKeyType: row.pix_key_type || 'Celular',
     pixHolder: row.pix_holder || '',
@@ -108,9 +109,11 @@ function sanitizePublicSettings(internal, isAdmin = false) {
 
   const rawPin = String(safe.adminPin || '').trim();
   const isHashed = rawPin.startsWith('scrypt$');
+  const oauth = (safe.mercadopagoOAuth && typeof safe.mercadopagoOAuth === 'object') ? safe.mercadopagoOAuth : null;
 
   delete safe.mercadopagoToken;
   delete safe.mercadopagoWebhookSecret;
+  delete safe.mercadopagoOAuth;
   delete safe.adminPin;
 
   const cleanedWh = {};
@@ -159,6 +162,12 @@ function sanitizePublicSettings(internal, isAdmin = false) {
     hasMercadoPagoToken: hasToken,
     mercadopagoTokenMasked: maskedToken,
     hasMercadoPagoWebhookSecret: hasWebhookSecret,
+    mpOAuthConnected: Boolean(hasToken && oauth?.connected),
+    mpOAuthUserId: oauth?.userId ? String(oauth.userId) : '',
+    mpOAuthNickname: oauth?.nickname ? String(oauth.nickname) : '',
+    mpOAuthEmail: oauth?.email ? String(oauth.email) : '',
+    mpOAuthConnectedAt: oauth?.connectedAt || null,
+    mpOAuthExpiresAt: oauth?.expiresAt || null,
     hasCustomPin: true,
     mustChangePin: false,
     pinLength: isHashed ? 6 : rawPin.length
@@ -662,7 +671,10 @@ async function saveTenantSettingsInternal(tenantId, nextSettings) {
     maxBookingAdvanceDays: Number(nextSettings.maxBookingAdvanceDays || 30),
     minBookingAdvanceHours: Number(nextSettings.minBookingAdvanceHours ?? 2),
     cancellationPolicyHours: Number(nextSettings.cancellationPolicyHours ?? 24),
-    delayToleranceMinutes: Number(nextSettings.delayToleranceMinutes ?? 15)
+    delayToleranceMinutes: Number(nextSettings.delayToleranceMinutes ?? 15),
+    ...(nextSettings.mercadopagoOAuth && typeof nextSettings.mercadopagoOAuth === 'object'
+      ? { mercadopagoOAuth: nextSettings.mercadopagoOAuth }
+      : {})
   };
 
   const payload = {

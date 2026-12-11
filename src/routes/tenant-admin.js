@@ -49,7 +49,11 @@ const {
 } = require('../auth');
 const { uploadServiceImage, deleteServiceImageByUrl, isDataImageUrl } = require('../storage');
 const { findAppointmentConflict } = require('../slots');
-const { testMercadoPagoToken } = require('../mercadopago');
+const {
+  testMercadoPagoToken,
+  getMercadoPagoOAuthAppConfig,
+  buildMercadoPagoOAuthAuthorizeUrl
+} = require('../mercadopago');
 const whatsappModule = require('../whatsapp');
 const {
   DEFAULT_WHATSAPP_AUTOMATIONS,
@@ -213,6 +217,41 @@ router.post('/admin/change-pin', requireAdminAuth, async (req, res, next) => {
 // =========================================================================
 // SETTINGS & MERCADO PAGO TEST
 // =========================================================================
+router.get('/mercadopago/oauth/start', requireAdminAuth, async (req, res) => {
+  const cfg = getMercadoPagoOAuthAppConfig();
+  if (!cfg.configured) {
+    return res.status(503).json({
+      ok: false,
+      configured: false,
+      error: 'OAuth do Mercado Pago ainda não está configurado no servidor.'
+    });
+  }
+  const returnUrl = `${getTenantPublicUrl(req.tenant, req)}#/admin`;
+  const result = buildMercadoPagoOAuthAuthorizeUrl({
+    tenant: req.tenant,
+    req,
+    returnUrl
+  });
+  if (!result.ok) {
+    return res.status(503).json({ ok: false, error: result.error });
+  }
+  return res.json({ ok: true, authUrl: result.authUrl });
+});
+
+router.post('/mercadopago/oauth/disconnect', requireAdminAuth, async (req, res, next) => {
+  try {
+    const internal = (await getTenantSettingsInternal(req.tenant.id, { bypassCache: true })) || {};
+    const saved = await saveTenantSettingsInternal(req.tenant.id, {
+      ...internal,
+      mercadopagoToken: '',
+      mercadopagoOAuth: null
+    });
+    return res.json({ ok: true, settings: sanitizePublicSettings(saved, true) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.post('/mercadopago/test', requireAdminAuth, async (req, res) => {
   try {
     const internal = await getTenantSettingsInternal(req.tenant.id, { bypassCache: true });
@@ -246,8 +285,12 @@ router.post('/settings', requireAdminAuth, async (req, res, next) => {
     const incomingToken = typeof newSettings.mercadopagoToken === 'string' ? newSettings.mercadopagoToken.trim() : '';
     if (newSettings.clearMercadoPagoToken === true) {
       newSettings.mercadopagoToken = '';
+      newSettings.mercadopagoOAuth = null;
     } else if (!incomingToken || incomingToken.includes('•')) {
       newSettings.mercadopagoToken = currentInternal.mercadopagoToken;
+      newSettings.mercadopagoOAuth = currentInternal.mercadopagoOAuth || null;
+    } else {
+      newSettings.mercadopagoOAuth = null;
     }
 
     const incomingSecret =
@@ -272,6 +315,13 @@ router.post('/settings', requireAdminAuth, async (req, res, next) => {
     delete newSettings.hasMercadoPagoToken;
     delete newSettings.mercadopagoTokenMasked;
     delete newSettings.hasMercadoPagoWebhookSecret;
+    delete newSettings.mpOAuthConnected;
+    delete newSettings.mpOAuthUserId;
+    delete newSettings.mpOAuthNickname;
+    delete newSettings.mpOAuthEmail;
+    delete newSettings.mpOAuthConnectedAt;
+    delete newSettings.mpOAuthExpiresAt;
+    delete newSettings.mercadopagoOAuth;
     delete newSettings.hasCustomPin;
     delete newSettings.mustChangePin;
     delete newSettings.pinLength;
