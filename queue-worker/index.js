@@ -603,43 +603,69 @@ function createMultiTenantWorkerRuntime({ supabase, evo, cfg }) {
     hbBusy = true;
     try {
       const tenants = state.activeTenants.length > 0 ? state.activeTenants : await syncActiveTenants();
-      for (const t of tenants) {
+      const payloads = [];
+      const BATCH_CONCURRENCY = 5;
+
+      for (let i = 0; i < tenants.length; i += BATCH_CONCURRENCY) {
         if (shuttingDown) break;
-        const inst = t.evolution_instance;
-        try {
-          await refreshInstanceStatus(inst, t.id);
-          const queueStats = await fetchInstanceQueueStats(inst, t.id);
-          const nowIso = new Date().toISOString();
-          const versionLabel = state.evolutionVersion
-            ? `${WORKER_VERSION} | evo:${state.evolutionVersion}`
-            : WORKER_VERSION;
-
-          const instState = state.instances[inst] || {};
-          const payload = {
-            instance_name: inst,
-            tenant_id: t.id,
-            worker_id: cfg.workerId,
-            worker_hostname: os.hostname(),
-            connection_state: instState.connectionState || 'close',
-            connected: Boolean(instState.connected),
-            dispatch_enabled: Boolean(cfg.queueDispatchEnabled && t.whatsapp_dispatch_enabled !== false),
-            evolution_version: versionLabel,
-            queue_stats: queueStats,
-            last_error: instState.lastError || null,
-            last_heartbeat_at: nowIso,
-            updated_at: nowIso
-          };
-
-          const { error } = await supabase
-            .from('whatsapp_worker_state')
-            .upsert(payload, { onConflict: 'instance_name' });
-          if (!error) {
-            instState.lastHeartbeatAt = nowIso;
-          }
-        } catch (err) {
-          console.warn(`[Heartbeat ${inst}] Erro:`, err.message);
+        const slice = tenants.slice(i, i + BATCH_CONCURRENCY);
+        const results = await Promise.allSettled(
+          slice.map(async (t) => {
+            const inst = t.evolution_instance;
+            await refreshInstanceStatus(inst, t.id);
+            const queueStats = await fetchInstanceQueueStats(inst, t.id);
+            const nowIso = new Date().toISOString();
+            const versionLabel = state.evolutionVersion
+              ? `${WORKER_VERSION} | evo:${state.evolutionVersion}`
+              : WORKER_VERSION;
+            const instState = state.instances[inst] || {};
+            return {
+              inst,
+              nowIso,
+              payload: {
+                instance_name: inst,
+                tenant_id: t.id,
+                worker_id: cfg.workerId,
+                worker_hostname: os.hostname(),
+                connection_state: instState.connectionState || 'close',
+                connected: Boolean(instState.connected),
+                dispatch_enabled: Boolean(cfg.queueDispatchEnabled && t.whatsapp_dispatch_enabled !== false),
+                evolution_version: versionLabel,
+                queue_stats: queueStats,
+                last_error: instState.lastError || null,
+                last_heartbeat_at: nowIso,
+                updated_at: nowIso
+              }
+            };
+          })
+        );
+        for (const r of results) {
+          if (r.status === 'fulfilled' && r.value) payloads.push(r.value);
         }
       }
+
+      if (payloads.length > 0) {
+        const rows = payloads.map((p) => p.payload);
+        const { error } = await supabase
+          .from('whatsapp_worker_state')
+          .upsert(rows, { onConflict: 'instance_name' });
+        if (!error) {
+          for (const p of payloads) {
+            if (state.instances[p.inst]) state.instances[p.inst].lastHeartbeatAt = p.nowIso;
+          }
+        } else {
+          for (const p of payloads) {
+            const singleRes = await supabase
+              .from('whatsapp_worker_state')
+              .upsert(p.payload, { onConflict: 'instance_name' });
+            if (!singleRes?.error && state.instances[p.inst]) {
+              state.instances[p.inst].lastHeartbeatAt = p.nowIso;
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[Heartbeat] Erro:', err.message);
     } finally {
       hbBusy = false;
     }
@@ -820,13 +846,32 @@ function createMultiTenantWorkerRuntime({ supabase, evo, cfg }) {
     return sentCount;
   }
 
-  // Round-Robin justo entre todas as instancias ativas
+  // Round-Robin justo entre todas as instancias ativas (com pre-check leve para evitar RPCs ociosas)
   async function processQueueRoundRobin() {
     if (queueBusy || shuttingDown) return { skipped: 'busy' };
     queueBusy = true;
     try {
       const tenants = state.activeTenants.length > 0 ? state.activeTenants : await syncActiveTenants();
       if (tenants.length === 0) return { processed: 0, instances: 0 };
+
+      let pendingTenantIds = null;
+      let pendingInstances = null;
+      try {
+        const pre = await supabase
+          .from('whatsapp_message_queue')
+          .select('tenant_id, instance_name')
+          .eq('status', 'pending')
+          .lte('next_retry_at', new Date().toISOString())
+          .limit(200);
+        if (pre && !pre.error && Array.isArray(pre.data)) {
+          if (pre.data.length === 0) {
+            state.rrCursor = (state.rrCursor + 1) % tenants.length;
+            return { processed: 0, instances: tenants.length, skipped: 'queue_empty' };
+          }
+          pendingTenantIds = new Set(pre.data.map((r) => r.tenant_id).filter(Boolean));
+          pendingInstances = new Set(pre.data.map((r) => r.instance_name).filter(Boolean));
+        }
+      } catch (_) {}
 
       let totalProcessed = 0;
       const len = tenants.length;
@@ -835,6 +880,13 @@ function createMultiTenantWorkerRuntime({ supabase, evo, cfg }) {
       for (let offset = 0; offset < len; offset++) {
         if (shuttingDown) break;
         const tenant = tenants[(start + offset) % len];
+        if (
+          pendingTenantIds &&
+          !pendingTenantIds.has(tenant.id) &&
+          (!pendingInstances || !pendingInstances.has(tenant.evolution_instance))
+        ) {
+          continue;
+        }
         totalProcessed += await processInstanceSlice(tenant);
       }
 
@@ -883,8 +935,32 @@ function createMultiTenantWorkerRuntime({ supabase, evo, cfg }) {
     cmdBusy = true;
     try {
       const tenants = state.activeTenants.length > 0 ? state.activeTenants : await syncActiveTenants();
+      if (tenants.length === 0) return;
+
+      let pendingTenantIds = null;
+      let pendingInstances = null;
+      try {
+        const pre = await supabase
+          .from('whatsapp_worker_commands')
+          .select('tenant_id, instance_name')
+          .eq('status', 'pending')
+          .limit(50);
+        if (pre && !pre.error && Array.isArray(pre.data)) {
+          if (pre.data.length === 0) return;
+          pendingTenantIds = new Set(pre.data.map((r) => r.tenant_id).filter(Boolean));
+          pendingInstances = new Set(pre.data.map((r) => r.instance_name).filter(Boolean));
+        }
+      } catch (_) {}
+
       for (const tenant of tenants) {
         if (shuttingDown) break;
+        if (
+          pendingTenantIds &&
+          !pendingTenantIds.has(tenant.id) &&
+          (!pendingInstances || !pendingInstances.has(tenant.evolution_instance))
+        ) {
+          continue;
+        }
         const inst = tenant.evolution_instance;
         const { data: rows, error } = await supabase.rpc('claim_whatsapp_worker_command', {
           p_instance_name: inst,

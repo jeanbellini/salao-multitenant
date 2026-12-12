@@ -387,7 +387,8 @@ async function main() {
     pass('Agendamento PIX + Webhook HMAC isolado + fila WhatsApp validados');
 
     // Automacao universal de retorno (nao-unhas, maintenance_interval_days = 20)
-    const twentyDaysAgo = new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const { dateKeyInSaoPaulo } = require('../src/utils');
+    const twentyDaysAgo = dateKeyInSaoPaulo(Date.now() - 20 * 24 * 60 * 60 * 1000);
     testStore.appointments.get(tenantA.id).push({
       tenant_id: tenantA.id,
       id: 'AG-MAINT-TEST',

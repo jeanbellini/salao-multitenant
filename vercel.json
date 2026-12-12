@@ -51,6 +51,7 @@
   ],
   "functions": {
     "api/index.js": {
+      "maxDuration": 30,
       "includeFiles": "{tenants/*/landing.html,public/app-shell.html,public/superadmin.html}"
     }
   }

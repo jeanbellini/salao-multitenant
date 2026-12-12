@@ -571,15 +571,22 @@ async function runWhatsAppAutomationsBatch({ force = false, onlyTenantId = null 
 
     let appointments = [];
     if (supabase) {
-      // Batch queries: settings + services(maintenance>0) + appointments in window
-      const [settingsRes, servicesRes, aptsRes] = await Promise.all([
+      const [settingsRes, servicesRes] = await Promise.all([
         supabase.from('tenant_settings').select('*').in('tenant_id', activeTenantIds),
         supabase
           .from('services')
           .select('tenant_id, id, maintenance_interval_days')
           .in('tenant_id', activeTenantIds)
-          .gt('maintenance_interval_days', 0),
-        supabase
+          .gt('maintenance_interval_days', 0)
+      ]);
+
+      // Paginate appointments in 1,000-row pages (up to 10,000 rows) to prevent PostgREST silent truncation across 20+ tenants
+      const PAGE_SIZE = 1000;
+      const MAX_PAGES = 10;
+      for (let page = 0; page < MAX_PAGES; page++) {
+        const from = page * PAGE_SIZE;
+        const to = from + PAGE_SIZE - 1;
+        const aptsRes = await supabase
           .from('appointments')
           .select('*')
           .in('tenant_id', activeTenantIds)
@@ -587,7 +594,14 @@ async function runWhatsAppAutomationsBatch({ force = false, onlyTenantId = null 
           .neq('status', 'rejected')
           .gte('date', minDateStr)
           .lte('date', maxDateStr)
-      ]);
+          .or('reminder_sent.is.false,maintenance_sent.is.false,followup_sent.is.false')
+          .order('date', { ascending: true })
+          .range(from, to);
+
+        const batchRows = aptsRes.data || [];
+        appointments.push(...batchRows);
+        if (batchRows.length < PAGE_SIZE) break;
+      }
 
       (settingsRes.data || []).forEach((row) => {
         settingsByTenant.set(row.tenant_id, {
@@ -603,7 +617,7 @@ async function runWhatsAppAutomationsBatch({ force = false, onlyTenantId = null 
         serviceMaintByTenant.get(s.tenant_id).set(s.id, Number(s.maintenance_interval_days || 0));
       });
 
-      appointments = aptsRes.data || [];
+      appointments = appointments || [];
     } else if (isTestMode) {
       for (const tid of activeTenantIds) {
         const s = await getTenantSettingsInternal(tid);
@@ -802,19 +816,26 @@ async function runWhatsAppAutomationsBatch({ force = false, onlyTenantId = null 
       }
     }
 
-    // Persistir flags nos agendamentos
+    // Persistir flags nos agendamentos agrupados por tenant_id (usa PK/indice composto)
     if (supabase) {
       const updateOps = [];
       for (const flag of ['reminder', 'maintenance', 'followup']) {
         const items = updatesByFlag[flag];
         if (items.length === 0) continue;
-        const ids = items.map((i) => i.id);
-        updateOps.push(
-          supabase
-            .from('appointments')
-            .update({ [`${flag}_sent`]: true, [`${flag}_sent_at`]: nowIso })
-            .in('id', ids)
-        );
+        const byTenant = new Map();
+        for (const item of items) {
+          if (!byTenant.has(item.tenantId)) byTenant.set(item.tenantId, []);
+          byTenant.get(item.tenantId).push(item.id);
+        }
+        for (const [tid, ids] of byTenant.entries()) {
+          updateOps.push(
+            supabase
+              .from('appointments')
+              .update({ [`${flag}_sent`]: true, [`${flag}_sent_at`]: nowIso })
+              .eq('tenant_id', tid)
+              .in('id', ids)
+          );
+        }
       }
       if (updateOps.length > 0) await Promise.all(updateOps);
     } else if (isTestMode) {

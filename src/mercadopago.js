@@ -1,5 +1,7 @@
 const crypto = require('crypto');
+const { supabase, isTestMode } = require('./supabase');
 const {
+  listTenants,
   getTenantById,
   getTenantBySlug,
   getTenantSettingsInternal,
@@ -362,6 +364,35 @@ async function resolveTenantForWebhook(req) {
   if (slugQuery) {
     const t = await getTenantBySlug(slugQuery);
     if (t) return t;
+  }
+
+  // Fallback para webhook global da aplicacao OAuth (identifica pelo user_id do seller)
+  const rawUserId = req.body?.user_id;
+  if (rawUserId !== undefined && rawUserId !== null && String(rawUserId).trim() !== '') {
+    const userIdStr = String(rawUserId).trim();
+    const userIdNum = Number(userIdStr);
+    if (supabase) {
+      for (const candidate of Number.isFinite(userIdNum) ? [userIdNum, userIdStr] : [userIdStr]) {
+        const { data } = await supabase
+          .from('tenant_settings')
+          .select('tenant_id')
+          .contains('booking_rules', { mercadopagoOAuth: { userId: candidate } })
+          .limit(1)
+          .maybeSingle();
+        if (data?.tenant_id) {
+          const t = await getTenantById(data.tenant_id);
+          if (t) return t;
+        }
+      }
+    } else if (isTestMode) {
+      const allTenants = await listTenants();
+      for (const t of allTenants) {
+        const st = await getTenantSettingsInternal(t.id);
+        if (st?.mercadopagoOAuth?.userId !== undefined && String(st.mercadopagoOAuth.userId) === userIdStr) {
+          return t;
+        }
+      }
+    }
   }
   return null;
 }

@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test:isolation": "node scripts/test-multitenant-isolation.js"
+    "test:isolation": "node scripts/test-multitenant-isolation.js",
+    "test:load20": "node scripts/test-20-tenants-load.js"
   },
   "keywords": [
     "saas",
